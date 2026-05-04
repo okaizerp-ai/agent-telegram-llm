@@ -128,4 +128,4 @@ Puis change `"model": "llama3.2"` par `"model": "mistral"` dans le workflow.
 
 **Jean-Baptiste Truffier**  
 Étudiant Bachelor IA — IPSA Toulouse  
-[LinkedIn](https://www.linkedin.com/in/jean-baptiste-truffier) | [GitHub](https://github.com/jb-truffier)
+
