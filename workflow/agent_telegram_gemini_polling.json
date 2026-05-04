@@ -1,0 +1,165 @@
+{
+  "name": "Agent IA Telegram — Gemini (Polling)",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "telegram-trigger-node",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-cred",
+          "name": "Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const message = $input.first().json.message;\n\nif (!message || !message.text) {\n  return [];\n}\n\nreturn [{\n  json: {\n    chat_id: message.chat.id,\n    user_message: message.text,\n    user_name: message.from?.first_name || 'Utilisateur'\n  }\n}];"
+      },
+      "id": "extract-node",
+      "name": "Extraire message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "COLLE_TA_CLE_GEMINI_ICI"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "system_instruction": {
+            "parts": [
+              {
+                "text": "Tu es un assistant IA personnel, intelligent et concis. Tu réponds en français par défaut sauf si l'utilisateur écrit dans une autre langue. Tu es utile, direct et précis."
+              }
+            ]
+          },
+          "contents": [
+            {
+              "role": "user",
+              "parts": [
+                {
+                  "text": "={{ $json.user_message }}"
+                }
+              ]
+            }
+          ],
+          "generationConfig": {
+            "temperature": 0.7,
+            "maxOutputTokens": 1024
+          }
+        },
+        "options": {}
+      },
+      "id": "gemini-node",
+      "name": "Gemini 2.0 Flash",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const geminiResponse = $input.first().json;\nconst text = geminiResponse?.candidates?.[0]?.content?.parts?.[0]?.text || 'Désolé, je n\\'ai pas pu générer de réponse.';\nconst chat_id = $('Extraire message').first().json.chat_id;\n\nreturn [{\n  json: {\n    chat_id: chat_id,\n    reply_text: text\n  }\n}];"
+      },
+      "id": "parse-node",
+      "name": "Parser réponse",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.reply_text }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "telegram-send-node",
+      "name": "Envoyer réponse Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [1120, 300],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-cred",
+          "name": "Telegram Bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extraire message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraire message": {
+      "main": [
+        [
+          {
+            "node": "Gemini 2.0 Flash",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini 2.0 Flash": {
+      "main": [
+        [
+          {
+            "node": "Parser réponse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parser réponse": {
+      "main": [
+        [
+          {
+            "node": "Envoyer réponse Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2026-05-04T00:00:00.000Z",
+  "versionId": "1"
+}
